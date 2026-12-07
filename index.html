@@ -181,7 +181,8 @@ const CFG = {
   pxPerCm: 31.7,                // 照片裡 1 公分是幾像素（披薩直徑約 30 公分）
   sample: [['王小明',112.4],['林品妤',98.6],['陳柏翰',87.3],['張雅婷',79.1],['李承恩',71.8],['吳思妤',64.2],['黃冠宇',58.5],['蔡宜庭',51.0],['劉子睿',44.7],['鄭宇彤',38.2]],
   sampleMeters: 86.4,
-  ga4: '',                      // 上線時填 GA4 評估 ID（G-XXXX），每個按鈕和遊戲動作都會記錄
+  ga4: 'G-15ECR6QFFL',                      // 上線時填 GA4 評估 ID（G-XXXX），每個按鈕和遊戲動作都會記錄
+  gtm: '',  // GTM-MMT498MK（目前不用，避免和 GA4 重複計算）         // Google 代碼管理工具容器 ID；所有事件都會推到 dataLayer（event 名稱同下方 track）
   api: 'https://script.google.com/macros/s/AKfycbzfz7OrjCyDpSoNR4J-X2D0Esax-ioNfjKcqJ3dJ08xBVT5RVOjAzuC3g8Mm59zfrBoOg/exec',                      // 上線時填 Apps Script 網頁應用程式網址（…/exec）。空白＝demo 模式：排行榜用上面的示意資料、只存在本機
   key: 'greco-pull-v1'
 };
@@ -487,7 +488,19 @@ function loop(now){
 let lastGeo = null, startGeo = null, biteDone = false, flashT = 0;
 
 // ===== 數據記錄（GA4）與音效 =====
-function track(name, params){ try { if (window.gtag) gtag('event', name, params || {}); (window.dataLayer = window.dataLayer || []); } catch (_) {} }
+function track(name, params){ try {
+  params = Object.assign({ round: data.plays, registered: data.reg ? 1 : 0 }, params || {});
+  if (CFG.ga4 && window.gtag) gtag('event', name, params);                       // 直接接 GA4
+  if (CFG.gtm) (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: name }, params)); // 給 GTM 的自訂事件
+} catch (_) {} }
+function vview(name, title){ // 單頁遊戲裡換畫面時記一次虛擬瀏覽（結果頁、排行榜），GA4 才看得到玩家實際看了哪些畫面
+  const loc = location.origin + location.pathname + '#' + name;
+  try {
+    if (CFG.ga4 && window.gtag) gtag('event', 'page_view', { page_title: title, page_location: loc });
+    if (CFG.gtm) (window.dataLayer = window.dataLayer || []).push({ event: 'virtual_page_view', page_title: title, page_location: loc, page_path: location.pathname + '#' + name });
+  } catch (_) {}
+}
+if (CFG.gtm){ (function(w, d, l, i){ w[l] = w[l] || []; w[l].push({ 'gtm.start': Date.now(), event: 'gtm.js' }); const j = d.createElement('script'); j.async = true; j.src = 'https://www.googletagmanager.com/gtm.js?id=' + i; d.head.appendChild(j); })(window, document, 'dataLayer', CFG.gtm); }
 if (CFG.ga4){ const sc = document.createElement('script'); sc.async = true; sc.src = 'https://www.googletagmanager.com/gtag/js?id=' + CFG.ga4; document.head.appendChild(sc); window.dataLayer = window.dataLayer || []; window.gtag = function(){ dataLayer.push(arguments); }; gtag('js', new Date()); gtag('config', CFG.ga4); }
 document.addEventListener('click', e => { const a = e.target.closest('[data-track]'); if (a) track('click_' + a.dataset.track); });
 let ac = null, soundOn = true;
@@ -534,7 +547,7 @@ function result(){
   data.plays++; data.meters += c / 100;
   let isNew = false; if (ok && c > data.best){ data.best = c; data.bestAt = Date.now(); isNew = true; }
   save();
-  if (ok) track('game_bite', { cm: c, best: data.best });
+  if (ok) track('game_bite', { cm: c, best: data.best }); track('game_end', { result: ok ? 'bite' : 'snap', cm: c }); vview('result', ok ? '結果：咬下' : '結果：斷掉');
   if (ok && isNew && data.reg) track('best_update', { cm: c });
   $('hud').hidden = true;
   $('rHead').textContent = ok ? (isNew ? '啊嗚！新紀錄' : '啊嗚！收下了') : '';
@@ -608,7 +621,7 @@ function drawBoard(){
   const r = rankOf(), mine = API && r > all.length && data.reg ? { n: data.reg.name, s: srv.best || data.best, me: 1 } : null;
   $('lb').innerHTML = all.slice(0, 8).map((e, i) => li(e, i + 1)).join('') + (me >= 8 ? '<li class="gap">⋯</li>' + li(all[me], me + 1) : mine ? '<li class="gap">⋯</li>' + li(mine, r) : '');
 }
-const openBoard = () => { renderBoard(); $('lbReg').hidden = !!data.reg || !(data.best > 0); $('lbLayer').hidden = false; track('leaderboard_open'); };
+const openBoard = () => { renderBoard(); $('lbReg').hidden = !!data.reg || !(data.best > 0); $('lbLayer').hidden = false; track('leaderboard_open'); vview('leaderboard', '排行榜'); };
 $('toBoard1').addEventListener('click', openBoard); $('toBoard2').addEventListener('click', openBoard);
 $('lbClose').addEventListener('click', () => { $('lbLayer').hidden = true; });
 $('lbGo').addEventListener('click', () => { $('lbLayer').hidden = true; play(); });
