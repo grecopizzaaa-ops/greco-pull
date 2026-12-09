@@ -120,7 +120,7 @@ h1{font-size:clamp(32px,9.5vw,40px);line-height:1.12;margin:0 0 6px;font-weight:
       <div><b>4–5 名</b>5 折</div>
       <div><b>6–8 名</b>8 折</div>
     </div>
-    <p class="small" style="margin-top:4px">活動 12/7–12/14 23:59。可以一直玩，排行榜只算你的最高分；得獎者會收到 Email，12/31 前到店出示即可兌換。</p>
+    <p class="small" style="margin-top:4px">活動 12/7–12/14 23:59。可以一直玩，排行榜只算你的最高分，長度沒有上限；得獎者會收到 Email，12/31 前到店出示即可兌換。</p>
     <button class="btn" id="go" type="button">開始拉起司</button>
     <button class="link" id="toBoard1" type="button">看排行榜 ›</button>
     <a class="shop" href="https://www.instagram.com/grecopizza_/" target="_blank" rel="noopener" data-track="shop_ig"><span class="logo"><img src="img/logo.png" alt=""></span><span><b>Greco Pizza｜政大旁的手工現作披薩</b><span>指南路二段119巷3號（珍妹麵店旁）｜午餐 週二–五 11:30–13:00、晚餐 週一–五 16:30–19:30</span></span></a>
@@ -162,7 +162,7 @@ h1{font-size:clamp(32px,9.5vw,40px);line-height:1.12;margin:0 0 6px;font-weight:
   <div class="card" style="border-radius:0;min-height:100%;padding-top:max(18px,env(safe-area-inset-top))">
     <div class="lbtop"><h2>政大拉絲排行榜</h2><button class="link" id="lbClose" type="button" style="width:auto;margin:0">關閉</button></div>
     <ol class="lb" id="lb"></ol>
-    <p class="small">每人只算最高分；同分時先達成的人排前面。前 8 名有獎：1–3 名免費披薩、4–5 名 5 折、6–8 名 8 折。12/14 23:59 截止，得獎者會收到 Email，12/31 前到店出示兌換。<span id="lbDemo">標「示意」的是 Demo 假資料。</span></p>
+    <p class="small">每人只算最高分，長度沒有上限；同分時先達成的人排前面。前 8 名有獎：1–3 名免費披薩、4–5 名 5 折、6–8 名 8 折。12/14 23:59 截止，得獎者會收到 Email，12/31 前到店出示兌換。<span id="lbDemo">標「示意」的是 Demo 假資料。</span></p>
     <button class="btn line" id="lbReg" type="button" hidden>登記我的最高分</button>
     <button class="btn" id="lbGo" type="button">我也要挑戰</button>
   </div>
@@ -183,6 +183,7 @@ const CFG = {
   sampleMeters: 86.4,
   ga4: 'G-15ECR6QFFL',                      // 上線時填 GA4 評估 ID（G-XXXX），每個按鈕和遊戲動作都會記錄
   gtm: '',  // GTM-MMT498MK（目前不用，避免和 GA4 重複計算）         // Google 代碼管理工具容器 ID；所有事件都會推到 dataLayer（event 名稱同下方 track）
+  maxCm: 2000,                 // 12/9 起取消 200 cm 上限；這裡只是防亂數的合理範圍（後台 Code.gs 的 MAX_CM 同值）
   api: 'https://script.google.com/macros/s/AKfycbzfz7OrjCyDpSoNR4J-X2D0Esax-ioNfjKcqJ3dJ08xBVT5RVOjAzuC3g8Mm59zfrBoOg/exec',                      // 上線時填 Apps Script 網頁應用程式網址（…/exec）。空白＝demo 模式：排行榜用上面的示意資料、只存在本機
   key: 'greco-pull-v1'
 };
@@ -428,7 +429,7 @@ function step(dt){
   if (Math.abs(x) >= 1 && t > CFG.grace) return snap();
   if (Math.abs(x) > .7) cue(x > 0 ? '快歪掉了！往左扶' : '快歪掉了！往右扶', 1);
   else if (Math.abs(x) > .38) cue(x > 0 ? '起司往右歪了' : '起司往左歪了', 0);
-  else cue(L > 40 ? '覺得快斷了就放手' : '', 0);
+  else cue(L > 200 ? '超過 200 cm 了，挑戰極限！' : L > 40 ? '覺得快斷了就放手' : '', 0);
 }
 let seed = 0;
 function snap(){ startGeo = lastGeo; sliceCan = document.createElement('canvas'); sliceCan.width = sliceImg.naturalWidth || 574; sliceCan.height = sliceImg.naturalHeight || 198; sliceCan.getContext('2d').drawImage(sliceImg, 0, 0); phase = 'snap'; kind = 'snap'; endT = performance.now(); breakAll(false); cue('啪！起司斷了', 1); sfx.snap(); track('game_snap', { cm: Math.round(L * 10) / 10 }); if (navigator.vibrate && !reduce) try { navigator.vibrate(70); } catch (_) {} }
@@ -509,7 +510,7 @@ function noise(dur, f0, f1, vol){ if (!ac || !soundOn) return; try { const n = a
 const sfx = { chomp: () => noise(.16, 900, 300, .9), snap: () => noise(.12, 2600, 1200, .8), tick: () => noise(.05, 3400, 2200, .22) };
 $('sound').addEventListener('click', () => { soundOn = !soundOn; $('sound').textContent = soundOn ? '🔊' : '🔈'; $('sound').setAttribute('aria-label', soundOn ? '關閉音效' : '打開音效'); });
 // ===== 結果 =====
-const tier = c => c >= 100 ? '老闆看傻了' : c >= 70 ? '紐約等級拉絲' : c >= 45 ? '拉得漂亮' : c >= 20 ? '有點牽絲了' : '剛出爐，再暖身一下';
+const tier = c => c >= 200 ? '起司突破極限' : c >= 100 ? '老闆看傻了' : c >= 70 ? '紐約等級拉絲' : c >= 45 ? '拉得漂亮' : c >= 20 ? '有點牽絲了' : '剛出爐，再暖身一下';
 function board(){
   if (API){ const r = srv.rank || 0; return (srv.top || []).map((e, i) => ({ n: e.n, s: e.s, me: i + 1 === r ? 1 : 0 })); }
   const list = CFG.sample.map(([n, s], i) => ({ n, s, at: i, demo: 1 })); if (data.reg && data.best > 0) list.push({ n: data.reg.name, s: data.best, at: data.bestAt, me: 1 }); return list.sort((a, b) => b.s - a.s || a.at - b.at); }
@@ -525,14 +526,14 @@ function api(action, body){
     : fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action }, body)), signal: ctl.signal });
   return req.then(r => r.json()).finally(() => clearTimeout(tm));
 }
-function refresh(){ if (!API) return Promise.resolve(); return api('board').then(r => { if (r && r.ok){ srv = r; updateTotal(); } }, () => {}); }
+function refresh(){ if (!API) return Promise.resolve(); return api('board').then(r => { if (r && r.ok){ srv = r; if (data.reg && r.best > 0 && data.best !== r.best){ data.best = r.best; save(); } updateTotal(); } }, () => {}); }
 function bestLine(){
   const isNew = lastNew;
   $('rBest').textContent = data.best > 0 ? (isNew ? (data.reg ? '已更新到排行榜' + rankTxt('｜目前') : '') : `你的最高分 ${data.best.toFixed(1)} cm` + (data.reg ? rankTxt('｜') : '')) : '';
   $('rBest').hidden = !$('rBest').textContent;
 }
 function sendEnd(c, ok){
-  if (!API || !tok) return; const t0 = tok; tok = null;
+  if (!API || !tok) return; const t0 = tok; tok = null; if (c > CFG.maxCm) return;
   pending = t0.then(token => token && api('end', { token, cm: c, ok, pid: data.uid, src: data.src })).then(r => {
     if (!r || !r.ok) return;
     if (r.rcpt && (!data.rcpt || r.rcpt.cm > data.rcpt.cm)){ data.rcpt = r.rcpt; save(); }
@@ -545,15 +546,15 @@ function result(){
   if (phase === 'result') return;
   const ok = kind === 'bite', c = Math.round(L * 10) / 10; phase = 'result'; lastC = c; cue('', 0);
   data.plays++; data.meters += c / 100;
-  let isNew = false; if (ok && c > data.best){ data.best = c; data.bestAt = Date.now(); isNew = true; }
+  const over = ok && c > CFG.maxCm; let isNew = false; if (ok && !over && c > data.best){ data.best = c; data.bestAt = Date.now(); isNew = true; }
   save();
-  if (ok) track('game_bite', { cm: c, best: data.best }); track('game_end', { result: ok ? 'bite' : 'snap', cm: c }); vview('result', ok ? '結果：咬下' : '結果：斷掉');
+  if (ok) track('game_bite', { cm: c, best: data.best }); track('game_end', { result: over ? 'over' : ok ? 'bite' : 'snap', cm: c }); vview('result', ok ? '結果：咬下' : '結果：斷掉');
   if (ok && isNew && data.reg) track('best_update', { cm: c });
   $('hud').hidden = true;
-  $('rHead').textContent = ok ? (isNew ? '啊嗚！新紀錄' : '啊嗚！收下了') : '';
+  $('rHead').textContent = over ? `啊嗚！超過 ${CFG.maxCm} cm 了` : ok ? (isNew ? '啊嗚！新紀錄' : '啊嗚！收下了') : '';
   $('rBig').className = 'big' + (ok ? '' : ' fail');
   $('rBig').innerHTML = ok ? `${c.toFixed(1)}<small>cm</small>` : '起司斷了！';
-  $('rWhy').textContent = ok ? tier(c) : `斷在 ${c.toFixed(1)} cm，這局不算。覺得快歪掉時就先咬一口。`;
+  $('rWhy').textContent = over ? `超過 ${CFG.maxCm} cm 的成績不列入排行榜，排行榜會保留你 ${CFG.maxCm} cm 以內的最高分。` : ok ? tier(c) : `斷在 ${c.toFixed(1)} cm，這局不算。覺得快歪掉時就先咬一口。`;
   lastNew = isNew; bestLine(); sendEnd(c, ok);
   $('regDone').hidden = true;
   const canReg = !data.reg && data.best > 0;
@@ -635,6 +636,7 @@ function save(){ try { localStorage.setItem(CFG.key, JSON.stringify(data)); } ca
 function boot(d){
   if (d && typeof d.plays === 'number') Object.assign(data, d); else load();
   const src = new URLSearchParams(location.search).get('utm_source'); if (src && !data.src){ data.src = src.slice(0, 20); save(); }
+  if (data.best > CFG.maxCm){ data.best = data.rcpt && data.rcpt.cm <= CFG.maxCm ? data.rcpt.cm : 0; save(); } // 修正 12/8 前存下的超過上限成績
   if (!data.uid){ data.uid = Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join(''); save(); }
   if (API){ $('demoNote').hidden = true; $('lbDemo').hidden = true; }
   size(); updateTotal(); refresh(); addEventListener('resize', size);
